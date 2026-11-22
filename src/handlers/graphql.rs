@@ -21,7 +21,7 @@ pub fn build_graphql_schema(
     db: DatabaseConnection,
 ) -> Result<Schema, async_graphql::dynamic::SchemaError> {
     let mut builder = Builder::new(&CONTEXT, db.clone());
-    seaography::register_entities!(builder, [users, super_admins]);
+    seaography::register_entities!(builder, [users, super_admins, seo_metadata]);
 
     builder.schema_builder().data(db).finish()
 }

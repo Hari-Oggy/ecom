@@ -2,7 +2,8 @@
 
 pub mod prelude;
 
+pub mod seo_metadata;
 pub mod super_admins;
 pub mod users;
 
-seaography::register_entity_modules!([super_admins, users,]);
+seaography::register_entity_modules!([seo_metadata, super_admins, users,]);

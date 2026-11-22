@@ -13,10 +13,10 @@ use uuid::Uuid;
 use crate::{
     dtos::serial::{AuthResponse, GoogleUserInfo, SignInDto, SignUpDto, UserResponseDto},
     entities::users as user,
-    handlers::{
+    handlers::middleware::SESSION_USER_ID_KEY,
+    utils::{
         auth_utils::{hash_password, verify_password},
         jwt_utils::generate_jwt,
-        middleware::SESSION_USER_ID_KEY,
     },
 };
 
@@ -570,7 +570,7 @@ pub async fn google_callback(
 
 pub async fn me(
     axum::extract::State(state): axum::extract::State<AppState>,
-    axum::Extension(claims): axum::Extension<crate::handlers::jwt_utils::Claims>,
+    axum::Extension(claims): axum::Extension<crate::utils::jwt_utils::Claims>,
 ) -> (
     axum::http::StatusCode,
     axum::Json<AuthResponse>,

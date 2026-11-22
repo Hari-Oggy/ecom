@@ -42,3 +42,76 @@ pub struct GoogleUserInfo {
     pub name: Option<String>,
     pub picture: Option<String>,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SeoMetadataDto {
+    pub id: Uuid,
+    pub page_path: String,
+    pub entity_type: String,
+    pub entity_id: Option<Uuid>,
+    pub meta_title: Option<String>,
+    pub meta_description: Option<String>,
+    pub canonical_url: Option<String>,
+    pub robots: Option<String>,
+    pub og_title: Option<String>,
+    pub og_description: Option<String>,
+    pub og_image_url: Option<String>,
+    pub og_type: Option<String>,
+    pub twitter_card: Option<String>,
+    pub structured_data: Option<serde_json::Value>,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    pub updated_at: chrono::DateTime<chrono::Utc>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct SeoPathQuery {
+    pub path: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SeoResponse {
+    pub success: bool,
+    pub message: String,
+    pub data: Option<SeoMetadataDto>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CreateSeoDto {
+    pub page_path: String,
+    pub entity_type: Option<String>,
+    pub entity_id: Option<Uuid>,
+    pub meta_title: Option<String>,
+    pub meta_description: Option<String>,
+    pub canonical_url: Option<String>,
+    pub robots: Option<String>,
+    pub og_title: Option<String>,
+    pub og_description: Option<String>,
+    pub og_image_url: Option<String>,
+    pub og_type: Option<String>,
+    pub twitter_card: Option<String>,
+    pub structured_data: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpdateSeoDto {
+    pub page_path: Option<String>,
+    pub entity_type: Option<String>,
+    pub entity_id: Option<Uuid>,
+    pub meta_title: Option<String>,
+    pub meta_description: Option<String>,
+    pub canonical_url: Option<String>,
+    pub robots: Option<String>,
+    pub og_title: Option<String>,
+    pub og_description: Option<String>,
+    pub og_image_url: Option<String>,
+    pub og_type: Option<String>,
+    pub twitter_card: Option<String>,
+    pub structured_data: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct UploadResponse {
+    pub success: bool,
+    pub message: String,
+    pub url: Option<String>,
+}

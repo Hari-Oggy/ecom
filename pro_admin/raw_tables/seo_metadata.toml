@@ -1,0 +1,11 @@
+[table]
+title = "SEO Metadata"
+
+[create]
+enable = true
+
+[update]
+enable = true
+
+[delete]
+enable = true

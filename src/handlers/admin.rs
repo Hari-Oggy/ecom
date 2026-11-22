@@ -9,10 +9,10 @@ use serde::Serialize;
 use crate::{
     dtos::serial::SignInDto,
     entities::{prelude::SuperAdmins, super_admins},
-    handlers::{
+    handlers::users::AppState,
+    utils::{
         auth_utils::verify_password,
         jwt_utils::{generate_jwt, Claims},
-        users::AppState,
     },
 };
 

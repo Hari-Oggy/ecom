@@ -2,6 +2,7 @@ mod dtos;
 mod entities;
 mod handlers;
 mod routes;
+mod utils;
 
 use axum::{
     routing::{get, post},
@@ -56,7 +57,7 @@ async fn main() {
             .await
             .unwrap_or(0);
         if admin_count == 0 {
-            let hashed_pw = handlers::auth_utils::hash_password("admin123")
+            let hashed_pw = utils::auth_utils::hash_password("admin123")
                 .expect("Failed to hash default admin password");
             let default_admin = entities::super_admins::ActiveModel {
                 username: Set("admin".to_string()),
@@ -115,7 +116,7 @@ async fn main() {
     // 5. Build Seaography GraphQL Schema for SeaORM Pro Admin
     let graphql_schema = handlers::graphql::build_graphql_schema(db.clone())
         .expect("Failed to build Seaography GraphQL schema");
-    let graphql_schema = Arc::new(graphql_schema);
+    let graphql_schema: Arc<async_graphql::dynamic::Schema> = Arc::new(graphql_schema);
 
     let state = AppState {
         db,
@@ -143,14 +144,22 @@ async fn main() {
 
     let shared_pro_config = Arc::new(pro_config_json);
 
+    // Ensure media directories exist for uploads
+    tokio::fs::create_dir_all("media/seo").await.ok();
+
     // Static service for SeaORM Pro Admin SPA frontend
     let admin_spa = ServeDir::new("assets/admin")
         .fallback(ServeFile::new("assets/admin/index.html"));
+
+    // Static service for user-uploaded media files (like Django MEDIA_URL /media/)
+    let media_service = ServeDir::new("media");
 
     // Assemble modular routes with session layer & SeaORM Pro admin routes
     let app = Router::new()
         .nest("/api/auth", routes::auth_routes())
         .nest("/api/auth", routes::protected_routes(state.clone()))
+        .nest("/api/seo", routes::seo_routes(state.clone()))
+        .nest("/api/", routes::productRoutes())
         // SeaORM Pro Admin API endpoints
         .route("/api/admin/config", get(handlers::admin::admin_config))
         .route("/api/auth/login", post(handlers::admin::admin_login))
@@ -168,6 +177,8 @@ async fn main() {
         )
         // Serve SeaORM Pro frontend at /admin
         .nest_service("/admin", admin_spa)
+        // Serve uploaded media at /media
+        .nest_service("/media", media_service)
         .layer(Extension(shared_pro_config))
         .layer(session_layer)
         .with_state(state);
