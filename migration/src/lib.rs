@@ -2,6 +2,9 @@ pub use sea_orm_migration::prelude::*;
 
 mod m20220101_000001_create_table;
 mod m20261121_082527_create_tables;
+mod m20261225_000001_create_ecommerce_schema;
+mod m20261226_000001_admin_auth_security;
+mod m20261226_000002_catalog_enhancements;
 
 pub struct Migrator;
 
@@ -11,6 +14,9 @@ impl MigratorTrait for Migrator {
         vec![
             Box::new(m20220101_000001_create_table::Migration),
             Box::new(m20261121_082527_create_tables::Migration),
+            Box::new(m20261225_000001_create_ecommerce_schema::Migration),
+            Box::new(m20261226_000001_admin_auth_security::Migration),
+            Box::new(m20261226_000002_catalog_enhancements::Migration),
         ]
     }
 }

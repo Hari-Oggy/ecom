@@ -5,15 +5,13 @@ use axum::{
 };
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde::Serialize;
+use tower_sessions::Session;
 
 use crate::{
     dtos::serial::SignInDto,
     entities::{prelude::SuperAdmins, super_admins},
-    handlers::users::AppState,
-    utils::{
-        auth_utils::verify_password,
-        jwt_utils::{generate_jwt, Claims},
-    },
+    handlers::{middleware::SESSION_SUPER_ADMIN_ID_KEY, users::AppState},
+    utils::{auth_utils::verify_password, jwt_utils::generate_admin_jwt},
 };
 
 #[derive(Serialize)]
@@ -46,8 +44,10 @@ pub async fn admin_config(
     Json((*cfg).clone())
 }
 
-/// POST /api/auth/login: SeaORM Pro Admin login authenticating against the `super_admins` table ONLY
+/// POST /api/auth/login: SeaORM Pro Admin login authenticating against the `super_admins` table ONLY.
+/// Sets a server-side admin session cookie AND returns the Bearer token required by SeaORM Pro's UI.
 pub async fn admin_login(
+    session: Session,
     State(state): State<AppState>,
     Json(payload): Json<SignInDto>,
 ) -> Result<Json<AdminLoginResponse>, (StatusCode, Json<serde_json::Value>)> {
@@ -90,9 +90,8 @@ pub async fn admin_login(
     };
 
     if verify_password(&payload.password, &admin.password).unwrap_or(false) {
-        // Map i32 primary key to UUID for JWT claims
-        let admin_uuid = uuid::Uuid::from_u128(admin.id as u128);
-        let token = generate_jwt(admin_uuid, &admin.email, &state.jwt_secret).ok();
+        let _ = session.insert(SESSION_SUPER_ADMIN_ID_KEY, admin.id).await;
+        let token = generate_admin_jwt(admin.id, &admin.email, &state.jwt_secret).ok();
 
         Ok(Json(AdminLoginResponse {
             status: "ok".into(),
@@ -114,26 +113,16 @@ pub async fn admin_login(
 
 /// GET /api/user/current: Returns currently logged-in SuperAdmin user to SeaORM Pro
 pub async fn current_admin(
-    axum::extract::Extension(claims): axum::extract::Extension<Claims>,
-    State(state): State<AppState>,
-) -> Result<Json<CurrentAdminResponse>, (StatusCode, &'static str)> {
-    let admin_id = claims.user_id.as_u128() as i32;
-    let admin = SuperAdmins::find_by_id(admin_id)
-        .one(&state.db)
-        .await
-        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Database error"))?;
-
-    match admin {
-        Some(a) => Ok(Json(CurrentAdminResponse {
-            success: true,
-            data: CurrentAdminData {
-                name: a.username,
-                email: a.email,
-                avatar: "https://gw.alipayobjects.com/zos/antfincdn/XAosXuNZyF/BiazfanxmamNRoxxVxka.png".into(),
-                userid: a.id.to_string(),
-                access: "admin".into(),
-            },
-        })),
-        None => Err((StatusCode::NOT_FOUND, "SuperAdmin not found")),
-    }
+    Extension(admin): Extension<super_admins::Model>,
+) -> Json<CurrentAdminResponse> {
+    Json(CurrentAdminResponse {
+        success: true,
+        data: CurrentAdminData {
+            name: admin.username,
+            email: admin.email,
+            avatar: "https://gw.alipayobjects.com/zos/antfincdn/XAosXuNZyF/BiazfanxmamNRoxxVxka.png".into(),
+            userid: admin.id.to_string(),
+            access: "admin".into(),
+        },
+    })
 }

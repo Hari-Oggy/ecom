@@ -8,12 +8,11 @@ use axum::{
     routing::{get, post},
     Extension, Router,
 };
-use handlers::users::{create_oauth_client, AppState};
+use handlers::users::{create_admin_oauth_client, create_oauth_client, AppState};
 use migration::MigratorTrait;
 use sea_orm::Database;
 use sea_orm_pro::ConfigParser;
 use std::env;
-use std::net::SocketAddr;
 use std::sync::Arc;
 use tower_http::services::{ServeDir, ServeFile};
 use tower_sessions::{
@@ -110,8 +109,29 @@ async fn main() {
         .with_expiry(Expiry::OnInactivity(Duration::days(14))); // Auto-login alive for 14 days of activity
 
     let oauth_client = Arc::new(create_oauth_client());
+    let admin_oauth_client = Arc::new(create_admin_oauth_client());
     let jwt_secret = env::var("JWT_SECRET")
         .unwrap_or_else(|_| "super-secret-jwt-key-change-in-production-123456".to_string());
+    let otp_hmac_secret = match env::var("OTP_HMAC_SECRET") {
+        Ok(secret) if !secret.trim().is_empty() => secret,
+        _ => {
+            if is_production {
+                tracing::warn!("OTP_HMAC_SECRET is not set; using derived fallback. Set OTP_HMAC_SECRET in production!");
+            }
+            format!("lunara-otp-hmac:{jwt_secret}")
+        }
+    };
+    let admin_panel_url = env::var("ADMIN_PANEL_URL")
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| "/console".to_string());
+    let smtp_config = utils::email_utils::SmtpConfig::from_env();
+    if smtp_config.is_some() {
+        info!("SMTP email delivery configured for admin OTP resets");
+    } else {
+        tracing::warn!("EMAIL_HOST_USER / EMAIL_HOST_PASSWORD not configured; admin OTP emails disabled");
+    }
 
     // 5. Build Seaography GraphQL Schema for SeaORM Pro Admin
     let graphql_schema = handlers::graphql::build_graphql_schema(db.clone())
@@ -121,7 +141,11 @@ async fn main() {
     let state = AppState {
         db,
         oauth_client,
+        admin_oauth_client,
         jwt_secret,
+        otp_hmac_secret,
+        admin_panel_url,
+        smtp_config,
         graphql_schema,
     };
 
@@ -147,34 +171,49 @@ async fn main() {
     // Ensure media directories exist for uploads
     tokio::fs::create_dir_all("media/seo").await.ok();
 
-    // Static service for SeaORM Pro Admin SPA frontend
+    // Static service for SeaORM Pro Admin SPA frontend (raw DB backup at /admin)
     let admin_spa = ServeDir::new("assets/admin")
         .fallback(ServeFile::new("assets/admin/index.html"));
+
+    // Static service for Lunara Fashion Custom Admin Console (React + Vite build at /console)
+    let console_spa = ServeDir::new("admin/dist")
+        .fallback(ServeFile::new("admin/dist/index.html"));
 
     // Static service for user-uploaded media files (like Django MEDIA_URL /media/)
     let media_service = ServeDir::new("media");
 
     // Assemble modular routes with session layer & SeaORM Pro admin routes
     let app = Router::new()
-        .nest("/api/auth", routes::auth_routes())
-        .nest("/api/auth", routes::protected_routes(state.clone()))
+        .nest(
+            "/api/auth",
+            routes::auth_routes()
+                .route("/login", post(handlers::admin::admin_login))
+                .merge(routes::protected_routes(state.clone())),
+        )
+        .nest("/api/admin/auth", routes::admin_auth_routes(state.clone()))
+        .nest("/api/admin", routes::admin_api_routes(state.clone()))
         .nest("/api/seo", routes::seo_routes(state.clone()))
-        .nest("/api/", routes::productRoutes())
-        // SeaORM Pro Admin API endpoints
+        // SeaORM Pro Admin API endpoints (protected by super_admin_guard)
         .route("/api/admin/config", get(handlers::admin::admin_config))
-        .route("/api/auth/login", post(handlers::admin::admin_login))
         .route(
             "/api/user/current",
             get(handlers::admin::current_admin).route_layer(axum::middleware::from_fn_with_state(
                 state.clone(),
-                handlers::middleware::auth_guard,
+                handlers::middleware::super_admin_guard,
             )),
         )
-        // Seaography GraphQL endpoint queried by SeaORM Pro Admin panel
+        // Seaography GraphQL endpoint queried by SeaORM Pro Admin panel (SuperAdmin only)
         .route(
             "/api/graphql",
-            get(handlers::graphql::graphql_playground).post(handlers::graphql::graphql_handler),
+            get(handlers::graphql::graphql_playground)
+                .post(handlers::graphql::graphql_handler)
+                .route_layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    handlers::middleware::super_admin_guard,
+                )),
         )
+        // Serve Lunara Fashion Custom Admin Console at /console
+        .nest_service("/console", console_spa)
         // Serve SeaORM Pro frontend at /admin
         .nest_service("/admin", admin_spa)
         // Serve uploaded media at /media
@@ -188,11 +227,5 @@ async fn main() {
         .expect("Failed to bind port 3000");
     info!("Server running on http://localhost:3000");
 
-    // Axum serve with ConnectInfo enabled for client IP resolution
-    axum::serve(
-        listener,
-        app.into_make_service_with_connect_info::<SocketAddr>(),
-    )
-    .await
-    .expect("Server error");
+    axum::serve(listener, app).await.expect("Server error");
 }

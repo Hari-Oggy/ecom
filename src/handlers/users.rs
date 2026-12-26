@@ -13,10 +13,10 @@ use uuid::Uuid;
 use crate::{
     dtos::serial::{AuthResponse, GoogleUserInfo, SignInDto, SignUpDto, UserResponseDto},
     entities::users as user,
-    handlers::middleware::SESSION_USER_ID_KEY,
+    handlers::middleware::{SessionUser, SESSION_OAUTH_CSRF_KEY, SESSION_USER_ID_KEY},
     utils::{
         auth_utils::{hash_password, verify_password},
-        jwt_utils::generate_jwt,
+        email_utils::SmtpConfig,
     },
 };
 
@@ -24,7 +24,15 @@ use crate::{
 pub struct AppState {
     pub db: DatabaseConnection,
     pub oauth_client: Arc<BasicClient>,
+    pub admin_oauth_client: Arc<BasicClient>,
+    /// Secret for SeaORM Pro admin JWTs (storefront + custom /console admin use session + HttpOnly cookies)
     pub jwt_secret: String,
+    /// Keyed HMAC-SHA256 secret for OTP & password-reset token digests
+    pub otp_hmac_secret: String,
+    /// Redirect base URL for custom admin panel after Google OAuth (e.g. "/console" or "http://localhost:5173/console")
+    pub admin_panel_url: String,
+    /// Optional Google SMTP configuration for sending admin password-reset OTP emails
+    pub smtp_config: Option<SmtpConfig>,
     pub graphql_schema: Arc<Schema>,
 }
 
@@ -48,6 +56,26 @@ pub fn create_oauth_client() -> BasicClient {
         .set_redirect_uri(RedirectUrl::new(redirect_url).expect("Invalid redirect URL"))
 }
 
+pub fn create_admin_oauth_client() -> BasicClient {
+    let client_id = ClientId::new(
+        std::env::var("GOOGLE_CLIENT_ID").unwrap_or_else(|_| "your-google-client-id".to_string()),
+    );
+    let client_secret = ClientSecret::new(
+        std::env::var("GOOGLE_CLIENT_SECRET")
+            .unwrap_or_else(|_| "your-google-client-secret".to_string()),
+    );
+    let auth_url = AuthUrl::new("https://accounts.google.com/o/oauth2/v2/auth".to_string())
+        .expect("Invalid authorization endpoint URL");
+    let token_url = TokenUrl::new("https://oauth2.googleapis.com/token".to_string())
+        .expect("Invalid token endpoint URL");
+
+    let redirect_url = std::env::var("GOOGLE_ADMIN_REDIRECT_URL")
+        .unwrap_or_else(|_| "http://localhost:3000/api/admin/auth/google/callback".to_string());
+
+    BasicClient::new(client_id, Some(client_secret), auth_url, Some(token_url))
+        .set_redirect_uri(RedirectUrl::new(redirect_url).expect("Invalid admin redirect URL"))
+}
+
 pub async fn signup(
     session: Session,
     axum::extract::State(state): axum::extract::State<AppState>,
@@ -65,7 +93,6 @@ pub async fn signup(
             axum::Json(AuthResponse {
                 success: false,
                 message: "Username, email, and password cannot be empty".to_string(),
-                token: None,
                 user: None,
             }),
         );
@@ -92,7 +119,6 @@ pub async fn signup(
                 axum::Json(AuthResponse {
                     success: false,
                     message: msg.to_string(),
-                    token: None,
                     user: None,
                 }),
             );
@@ -104,7 +130,6 @@ pub async fn signup(
                 axum::Json(AuthResponse {
                     success: false,
                     message: "Database error".to_string(),
-                    token: None,
                     user: None,
                 }),
             );
@@ -121,7 +146,6 @@ pub async fn signup(
                 axum::Json(AuthResponse {
                     success: false,
                     message: "Failed to secure password".to_string(),
-                    token: None,
                     user: None,
                 }),
             );
@@ -136,6 +160,8 @@ pub async fn signup(
         phone: Set(payload.phone),
         google_id: Set(None),
         avatar_url: Set(None),
+        gender: Set(None),
+        role: Set("customer".to_string()),
         created_at: Set(chrono::Utc::now().into()),
         updated_at: Set(chrono::Utc::now().into()),
     };
@@ -149,30 +175,23 @@ pub async fn signup(
                 axum::Json(AuthResponse {
                     success: false,
                     message: "Could not create user".to_string(),
-                    token: None,
                     user: None,
                 }),
             );
         }
     };
 
-    let _ = session.insert(SESSION_USER_ID_KEY, inserted.id).await;
-
-    let token = match generate_jwt(inserted.id, &inserted.email, &state.jwt_secret) {
-        Ok(t) => t,
-        Err(err) => {
-            error!("Failed to generate JWT: {:?}", err);
-            return (
-                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                axum::Json(AuthResponse {
-                    success: false,
-                    message: "Could not create auth token".to_string(),
-                    token: None,
-                    user: None,
-                }),
-            );
-        }
-    };
+    if let Err(err) = session.insert(SESSION_USER_ID_KEY, inserted.id).await {
+        error!("Failed to create user session: {:?}", err);
+        return (
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            axum::Json(AuthResponse {
+                success: false,
+                message: "Could not create user session".to_string(),
+                user: None,
+            }),
+        );
+    }
 
     let user_dto = UserResponseDto {
         id: inserted.id,
@@ -189,7 +208,6 @@ pub async fn signup(
         axum::Json(AuthResponse {
             success: true,
             message: "User registered successfully".to_string(),
-            token: Some(token),
             user: Some(user_dto),
         }),
     )
@@ -209,7 +227,6 @@ pub async fn signin(
             axum::Json(AuthResponse {
                 success: false,
                 message: "Email and password cannot be empty".to_string(),
-                token: None,
                 user: None,
             }),
         );
@@ -228,7 +245,6 @@ pub async fn signin(
                 axum::Json(AuthResponse {
                     success: false,
                     message: "Invalid email or password".to_string(),
-                    token: None,
                     user: None,
                 }),
             );
@@ -240,7 +256,6 @@ pub async fn signin(
                 axum::Json(AuthResponse {
                     success: false,
                     message: "Internal server error".to_string(),
-                    token: None,
                     user: None,
                 }),
             );
@@ -255,7 +270,6 @@ pub async fn signin(
                 axum::Json(AuthResponse {
                     success: false,
                     message: "This account was registered using Google Sign-In. Please sign in with Google.".to_string(),
-                    token: None,
                     user: None,
                 }),
             );
@@ -271,7 +285,6 @@ pub async fn signin(
                 axum::Json(AuthResponse {
                     success: false,
                     message: "Authentication verification error".to_string(),
-                    token: None,
                     user: None,
                 }),
             );
@@ -285,29 +298,22 @@ pub async fn signin(
             axum::Json(AuthResponse {
                 success: false,
                 message: "Invalid email or password".to_string(),
-                token: None,
                 user: None,
             }),
         );
     }
 
-    let _ = session.insert(SESSION_USER_ID_KEY, user_record.id).await;
-
-    let token = match generate_jwt(user_record.id, &user_record.email, &state.jwt_secret) {
-        Ok(t) => t,
-        Err(err) => {
-            error!("Failed to generate JWT: {:?}", err);
-            return (
-                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                axum::Json(AuthResponse {
-                    success: false,
-                    message: "Failed to generate token".to_string(),
-                    token: None,
-                    user: None,
-                }),
-            );
-        }
-    };
+    if let Err(err) = session.insert(SESSION_USER_ID_KEY, user_record.id).await {
+        error!("Failed to create user session: {:?}", err);
+        return (
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            axum::Json(AuthResponse {
+                success: false,
+                message: "Failed to create session".to_string(),
+                user: None,
+            }),
+        );
+    }
 
     let user_dto = UserResponseDto {
         id: user_record.id,
@@ -328,7 +334,6 @@ pub async fn signin(
         axum::Json(AuthResponse {
             success: true,
             message: "Login successful".to_string(),
-            token: Some(token),
             user: Some(user_dto),
         }),
     )
@@ -346,16 +351,16 @@ pub async fn logout(session: Session) -> (
         axum::Json(AuthResponse {
             success: true,
             message: "Logged out successfully".to_string(),
-            token: None,
             user: None,
         }),
     )
 }
 
 pub async fn google_login(
+    session: Session,
     axum::extract::State(state): axum::extract::State<AppState>,
 ) -> axum::response::Redirect {
-    let (auth_url, _csrf_token) = state
+    let (auth_url, csrf_token) = state
         .oauth_client
         .authorize_url(oauth2::CsrfToken::new_random)
         .add_scope(oauth2::Scope::new("openid".to_string()))
@@ -363,13 +368,16 @@ pub async fn google_login(
         .add_scope(oauth2::Scope::new("profile".to_string()))
         .url();
 
+    let _ = session
+        .insert(SESSION_OAUTH_CSRF_KEY, csrf_token.secret().to_string())
+        .await;
+
     axum::response::Redirect::temporary(auth_url.as_str())
 }
 
 #[derive(serde::Deserialize)]
 pub struct AuthCallbackQuery {
     pub code: String,
-    #[allow(dead_code)]
     pub state: Option<String>,
 }
 
@@ -381,6 +389,26 @@ pub async fn google_callback(
     axum::http::StatusCode,
     axum::Json<AuthResponse>,
 ) {
+    let expected_state: Option<String> = session
+        .remove(SESSION_OAUTH_CSRF_KEY)
+        .await
+        .unwrap_or(None);
+
+    match (expected_state, query.state.as_deref()) {
+        (Some(expected), Some(received)) if expected == received => {}
+        _ => {
+            warn!("Google OAuth CSRF state mismatch or missing");
+            return (
+                axum::http::StatusCode::BAD_REQUEST,
+                axum::Json(AuthResponse {
+                    success: false,
+                    message: "Invalid OAuth state parameter".to_string(),
+                    user: None,
+                }),
+            );
+        }
+    }
+
     let token_result = match state
         .oauth_client
         .exchange_code(oauth2::AuthorizationCode::new(query.code))
@@ -395,7 +423,6 @@ pub async fn google_callback(
                 axum::Json(AuthResponse {
                     success: false,
                     message: "Failed to exchange OAuth token with Google".to_string(),
-                    token: None,
                     user: None,
                 }),
             );
@@ -420,7 +447,6 @@ pub async fn google_callback(
                 axum::Json(AuthResponse {
                     success: false,
                     message: "Failed to fetch user profile from Google".to_string(),
-                    token: None,
                     user: None,
                 }),
             );
@@ -436,7 +462,6 @@ pub async fn google_callback(
                 axum::Json(AuthResponse {
                     success: false,
                     message: "Invalid response from Google".to_string(),
-                    token: None,
                     user: None,
                 }),
             );
@@ -486,7 +511,8 @@ pub async fn google_callback(
                 .replace(' ', "_")
                 .to_lowercase();
 
-            let final_username = format!("{}_{}", preferred_username, &google_user.id[..4]);
+            let suffix: String = google_user.id.chars().take(4).collect();
+            let final_username = format!("{}_{}", preferred_username, suffix);
 
             let new_user = user::ActiveModel {
                 id: Set(Uuid::new_v4()),
@@ -496,6 +522,8 @@ pub async fn google_callback(
                 phone: Set(None),
                 google_id: Set(Some(google_user.id)),
                 avatar_url: Set(google_user.picture),
+                gender: Set(None),
+                role: Set("customer".to_string()),
                 created_at: Set(chrono::Utc::now().into()),
                 updated_at: Set(chrono::Utc::now().into()),
             };
@@ -509,7 +537,6 @@ pub async fn google_callback(
                         axum::Json(AuthResponse {
                             success: false,
                             message: "Failed to persist user profile".to_string(),
-                            token: None,
                             user: None,
                         }),
                     );
@@ -523,30 +550,23 @@ pub async fn google_callback(
                 axum::Json(AuthResponse {
                     success: false,
                     message: "Database error during OAuth login".to_string(),
-                    token: None,
                     user: None,
                 }),
             );
         }
     };
 
-    let _ = session.insert(SESSION_USER_ID_KEY, target_user.id).await;
-
-    let token = match generate_jwt(target_user.id, &target_user.email, &state.jwt_secret) {
-        Ok(t) => t,
-        Err(err) => {
-            error!("Failed to generate JWT: {:?}", err);
-            return (
-                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                axum::Json(AuthResponse {
-                    success: false,
-                    message: "Failed to sign authentication token".to_string(),
-                    token: None,
-                    user: None,
-                }),
-            );
-        }
-    };
+    if let Err(err) = session.insert(SESSION_USER_ID_KEY, target_user.id).await {
+        error!("Failed to create Google OAuth session: {:?}", err);
+        return (
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            axum::Json(AuthResponse {
+                success: false,
+                message: "Failed to create session".to_string(),
+                user: None,
+            }),
+        );
+    }
 
     let user_dto = UserResponseDto {
         id: target_user.id,
@@ -562,7 +582,6 @@ pub async fn google_callback(
         axum::Json(AuthResponse {
             success: true,
             message: "Google login successful".to_string(),
-            token: Some(token),
             user: Some(user_dto),
         }),
     )
@@ -570,12 +589,12 @@ pub async fn google_callback(
 
 pub async fn me(
     axum::extract::State(state): axum::extract::State<AppState>,
-    axum::Extension(claims): axum::Extension<crate::utils::jwt_utils::Claims>,
+    axum::Extension(current_user): axum::Extension<SessionUser>,
 ) -> (
     axum::http::StatusCode,
     axum::Json<AuthResponse>,
 ) {
-    let user_record = match user::Entity::find_by_id(claims.user_id)
+    let user_record = match user::Entity::find_by_id(current_user.id)
         .one(&state.db)
         .await
     {
@@ -586,19 +605,17 @@ pub async fn me(
                 axum::Json(AuthResponse {
                     success: false,
                     message: "User not found".to_string(),
-                    token: None,
                     user: None,
                 }),
             );
         }
         Err(err) => {
-            error!("Database error fetching user {}: {:?}", claims.user_id, err);
+            error!("Database error fetching user {}: {:?}", current_user.id, err);
             return (
                 axum::http::StatusCode::INTERNAL_SERVER_ERROR,
                 axum::Json(AuthResponse {
                     success: false,
                     message: "Internal server error".to_string(),
-                    token: None,
                     user: None,
                 }),
             );
@@ -623,7 +640,6 @@ pub async fn me(
         axum::Json(AuthResponse {
             success: true,
             message: "Current user profile fetched successfully".to_string(),
-            token: None,
             user: Some(user_dto),
         }),
     )

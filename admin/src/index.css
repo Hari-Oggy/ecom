@@ -1,0 +1,68 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-light-surface text-light-on-surface font-body;
+  }
+
+  :focus-visible {
+    outline: 2px solid #3f081e;
+    outline-offset: 2px;
+  }
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+@keyframes kenBurnsSlow {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.08) translate3d(-1.5%, -1%, 0);
+  }
+}
+
+.reel-frame-active {
+  opacity: 1;
+  animation: kenBurnsSlow 6s ease-out forwards;
+}
+
+.reel-frame-idle {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reel-frame-active {
+    animation: none;
+  }
+}
+
+/* Show inline validation styling only after user interaction */
+input:user-invalid {
+  border-color: #ba1a1a;
+}

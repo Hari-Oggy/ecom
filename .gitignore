@@ -25,3 +25,11 @@ postgres_data/
 sea-orm_migrationfiles_entity_cmd.txt
 notes/dev-prod-alter-table.md
 assets/
+
+# Remote server admin credential scripts (never commit!)
+seed/
+
+# Custom admin panel frontend deps / builds
+admin/node_modules/
+admin/dist/
+admin/.env.local

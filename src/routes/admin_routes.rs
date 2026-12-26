@@ -1,0 +1,124 @@
+use axum::{
+    extract::DefaultBodyLimit,
+    middleware,
+    routing::{delete, get, post},
+    Router,
+};
+
+use crate::handlers::{self, users::AppState};
+
+pub fn admin_auth_routes(state: AppState) -> Router<AppState> {
+    let public = Router::new()
+        .route("/login", post(handlers::admin_auth::admin_panel_login))
+        .route("/logout", post(handlers::admin_auth::admin_logout))
+        .route("/google", get(handlers::admin_auth::admin_google_login))
+        .route(
+            "/google/callback",
+            get(handlers::admin_auth::admin_google_callback),
+        )
+        .route(
+            "/forgot-password",
+            post(handlers::admin_auth::admin_forgot_password),
+        )
+        .route("/verify-otp", post(handlers::admin_auth::admin_verify_otp))
+        .route(
+            "/reset-password",
+            post(handlers::admin_auth::admin_reset_password),
+        );
+
+    let protected = Router::new()
+        .route("/me", get(handlers::admin_auth::admin_me))
+        .route(
+            "/change-password",
+            post(handlers::admin_dashboard::change_admin_password),
+        )
+        .route_layer(middleware::from_fn_with_state(
+            state,
+            handlers::middleware::super_admin_guard,
+        ));
+
+    public.merge(protected)
+}
+
+pub fn admin_api_routes(state: AppState) -> Router<AppState> {
+    Router::new()
+        .route("/dashboard", get(handlers::admin_dashboard::get_dashboard))
+        .route(
+            "/notifications",
+            get(handlers::admin_dashboard::get_admin_notifications),
+        )
+        .route(
+            "/notifications/read-all",
+            post(handlers::admin_dashboard::mark_all_notifications_read),
+        )
+        .route(
+            "/notifications/{id}/read",
+            post(handlers::admin_dashboard::mark_notification_read),
+        )
+        .route(
+            "/reviews/{id}/moderate",
+            post(handlers::admin_dashboard::moderate_review),
+        )
+        .route(
+            "/enquiries/{id}/status",
+            post(handlers::admin_dashboard::update_enquiry_status),
+        )
+        // Catalog: Products (unified upsert POST + paginated GET + archive + delete)
+        .route(
+            "/products",
+            get(handlers::admin_catalog::list_products)
+                .post(handlers::admin_catalog::upsert_product)
+                .layer(DefaultBodyLimit::max(60 * 1024 * 1024)),
+        )
+        .route(
+            "/products/bulk-delete",
+            post(handlers::admin_catalog::bulk_delete_products),
+        )
+        .route(
+            "/products/{id}",
+            get(handlers::admin_catalog::get_product_detail)
+                .delete(handlers::admin_catalog::delete_product),
+        )
+        .route(
+            "/products/{id}/archive",
+            post(handlers::admin_catalog::set_product_active),
+        )
+        // Variants (unified upsert POST + bulk stock save + delete)
+        .route(
+            "/variants",
+            post(handlers::admin_catalog::upsert_variant),
+        )
+        .route(
+            "/variants/bulk-stock",
+            post(handlers::admin_catalog::bulk_update_variant_stock),
+        )
+        .route(
+            "/variants/{id}",
+            delete(handlers::admin_catalog::delete_variant),
+        )
+        // Categories (unified upsert POST + paginated GET + delete)
+        .route(
+            "/categories",
+            get(handlers::admin_catalog::list_categories)
+                .post(handlers::admin_catalog::upsert_category)
+                .layer(DefaultBodyLimit::max(60 * 1024 * 1024)),
+        )
+        .route(
+            "/categories/{id}",
+            delete(handlers::admin_catalog::delete_category),
+        )
+        // Dynamic Fabric Types (unified upsert POST + paginated GET + delete)
+        .route(
+            "/fabric-types",
+            get(handlers::admin_catalog::list_fabric_types)
+                .post(handlers::admin_catalog::upsert_fabric_type),
+        )
+        .route(
+            "/fabric-types/{id}",
+            delete(handlers::admin_catalog::delete_fabric_type),
+        )
+        .route_layer(middleware::from_fn_with_state(
+            state,
+            handlers::middleware::super_admin_guard,
+        ))
+}

@@ -21,7 +21,33 @@ pub fn build_graphql_schema(
     db: DatabaseConnection,
 ) -> Result<Schema, async_graphql::dynamic::SchemaError> {
     let mut builder = Builder::new(&CONTEXT, db.clone());
-    seaography::register_entities!(builder, [users, super_admins, seo_metadata]);
+    seaography::register_entities!(
+        builder,
+        [
+            banners,
+            cart_items,
+            carts,
+            enquiries,
+            fabric_types,
+            notifications,
+            order_items,
+            orders,
+            otp_verifications,
+            payments,
+            product_categories,
+            product_media,
+            product_variants,
+            products,
+            reviews,
+            seo_metadata,
+            site_settings,
+            super_admins,
+            user_addresses,
+            users,
+            wishlist_items,
+            wishlists
+        ]
+    );
 
     builder.schema_builder().data(db).finish()
 }
@@ -32,7 +58,7 @@ pub async fn graphql_playground() -> impl IntoResponse {
 
     let res = playground_source(config).replace(
         r#""Authorization":"AUTO_TOKEN""#,
-        r#""Authorization":`Bearer ${localStorage.getItem('token')}`"#,
+        r#""Authorization":`Bearer ${localStorage.getItem('auth_token')}`"#,
     );
 
     Html(res)
