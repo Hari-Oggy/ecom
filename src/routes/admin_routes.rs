@@ -117,6 +117,107 @@ pub fn admin_api_routes(state: AppState) -> Router<AppState> {
             "/fabric-types/{id}",
             delete(handlers::admin_catalog::delete_fabric_type),
         )
+        // Orders & Payments (idempotent upsert POST + locked verify/dispatch + CSV export)
+        .route(
+            "/orders",
+            get(handlers::admin_orders::list_orders)
+                .post(handlers::admin_orders::upsert_order)
+                .layer(DefaultBodyLimit::max(15 * 1024 * 1024)),
+        )
+        .route(
+            "/orders/lookup-options",
+            get(handlers::admin_orders::get_order_lookup_options),
+        )
+        .route(
+            "/orders/export",
+            get(handlers::admin_orders::export_orders_csv),
+        )
+        .route(
+            "/orders/bulk-status",
+            post(handlers::admin_orders::bulk_update_order_status),
+        )
+        .route(
+            "/orders/{id}",
+            get(handlers::admin_orders::get_order_detail),
+        )
+        .route(
+            "/orders/{id}/verify-payment",
+            post(handlers::admin_orders::verify_order_payment)
+                .layer(DefaultBodyLimit::max(15 * 1024 * 1024)),
+        )
+        .route(
+            "/orders/{id}/dispatch",
+            post(handlers::admin_orders::dispatch_order),
+        )
+        // Customers (users + user_addresses, unified upsert POST, safe RESTRICT delete)
+        .route(
+            "/customers",
+            get(handlers::admin_customers::list_customers)
+                .post(handlers::admin_customers::upsert_customer),
+        )
+        .route(
+            "/customers/addresses",
+            post(handlers::admin_customers::upsert_customer_address),
+        )
+        .route(
+            "/customers/addresses/{id}",
+            delete(handlers::admin_customers::delete_customer_address),
+        )
+        .route(
+            "/customers/{id}",
+            get(handlers::admin_customers::get_customer_detail)
+                .delete(handlers::admin_customers::delete_customer),
+        )
+        .route(
+            "/customers/{id}/status",
+            post(handlers::admin_customers::set_customer_status),
+        )
+        // Reviews & Enquiries (paginated GET, unified upsert POST, bulk review moderation)
+        .route(
+            "/reviews",
+            get(handlers::admin_engagement::list_reviews)
+                .post(handlers::admin_engagement::upsert_review),
+        )
+        .route(
+            "/reviews/bulk-moderate",
+            post(handlers::admin_engagement::bulk_moderate_reviews),
+        )
+        .route(
+            "/reviews/{id}",
+            delete(handlers::admin_engagement::delete_review),
+        )
+        .route(
+            "/enquiries",
+            get(handlers::admin_engagement::list_enquiries)
+                .post(handlers::admin_engagement::upsert_enquiry),
+        )
+        .route(
+            "/enquiries/{id}",
+            delete(handlers::admin_engagement::delete_enquiry),
+        )
+        // Banners (permanent & scheduled, desktop & mobile image/video + video poster thumbnails)
+        .route(
+            "/banners",
+            get(handlers::admin_banners::list_banners)
+                .post(handlers::admin_banners::upsert_banner)
+                .layer(DefaultBodyLimit::max(120 * 1024 * 1024)),
+        )
+        .route(
+            "/banners/reorder",
+            post(handlers::admin_banners::reorder_banners),
+        )
+        .route(
+            "/banners/{id}",
+            delete(handlers::admin_banners::delete_banner),
+        )
+        .route(
+            "/banners/{id}/toggle",
+            post(handlers::admin_banners::toggle_banner_active),
+        )
+        .route(
+            "/banners/{id}/duplicate",
+            post(handlers::admin_banners::duplicate_banner),
+        )
         .route_layer(middleware::from_fn_with_state(
             state,
             handlers::middleware::super_admin_guard,

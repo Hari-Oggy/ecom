@@ -14,6 +14,12 @@ pub struct Model {
     #[sea_orm(unique)]
     pub gateway_payment_id: Option<String>,
     pub gateway_signature: Option<String>,
+    #[sea_orm(unique)]
+    pub idempotency_key: Option<String>,
+    pub payment_reference: Option<String>,
+    pub payment_proof_url: Option<String>,
+    pub verified_by: Option<i32>,
+    pub verified_at: Option<DateTimeWithTimeZone>,
     /// 'upi' | 'card' | 'netbanking' | 'wallet' | 'cod'
     pub payment_method: String,
     #[sea_orm(column_type = "Decimal(Some((10, 2)))")]

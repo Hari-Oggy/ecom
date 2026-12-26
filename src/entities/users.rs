@@ -18,6 +18,8 @@ pub struct Model {
     /// Optional gender enum value (e.g. 'MALE', 'FEMALE', 'OTHER')
     pub gender: Option<String>,
     pub role: String,
+    pub is_active: bool,
+    pub deactivated_at: Option<DateTimeWithTimeZone>,
     pub created_at: DateTimeWithTimeZone,
     pub updated_at: DateTimeWithTimeZone,
 }

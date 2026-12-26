@@ -24,6 +24,12 @@ fn friendly_field_from_constraint(raw: &str) -> Option<(String, &'static str)> {
         Some(("sku".to_string(), "This SKU code already exists. Choose a unique SKU."))
     } else if lower.contains("fabric_types_name") || (lower.contains("fabric_types") && lower.contains("name")) {
         Some(("name".to_string(), "A fabric type with this name already exists."))
+    } else if lower.contains("idempotency_key") {
+        Some(("idempotency_key".to_string(), "This submission was already processed (duplicate idempotency key)."))
+    } else if lower.contains("order_number") {
+        Some(("order_number".to_string(), "An order with this order number already exists."))
+    } else if lower.contains("gateway_payment_id") || lower.contains("gateway_order_id") {
+        Some(("gateway_payment_id".to_string(), "A payment record with this gateway reference already exists."))
     } else if lower.contains("email") {
         Some(("email".to_string(), "An account with this email address already exists."))
     } else if lower.contains("username") {

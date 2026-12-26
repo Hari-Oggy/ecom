@@ -1,9 +1,13 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { BannersPage } from './pages/BannersPage';
+import { CustomersPage } from './pages/CustomersPage';
 import { LoginPage } from './pages/LoginPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
+import { OrdersPaymentsPage } from './pages/OrdersPaymentsPage';
 import { OverviewDashboardPage } from './pages/OverviewDashboardPage';
 import { ProductsVariantsPage } from './pages/ProductsVariantsPage';
+import { ReviewsEnquiriesPage } from './pages/ReviewsEnquiriesPage';
 
 export function App() {
   return (
@@ -30,10 +34,7 @@ export function App() {
           path="/orders"
           element={
             <ProtectedRoute>
-              <ModulePlaceholderPage
-                title="Orders & Payments"
-                subtitle="Order fulfillment, manual/UPI verification, and India Post tracking"
-              />
+              <OrdersPaymentsPage />
             </ProtectedRoute>
           }
         />
@@ -41,10 +42,7 @@ export function App() {
           path="/reviews"
           element={
             <ProtectedRoute>
-              <ModulePlaceholderPage
-                title="Reviews & Enquiries"
-                subtitle="Product review moderation and customer bulk enquiries"
-              />
+              <ReviewsEnquiriesPage />
             </ProtectedRoute>
           }
         />
@@ -52,10 +50,7 @@ export function App() {
           path="/customers"
           element={
             <ProtectedRoute>
-              <ModulePlaceholderPage
-                title="Customers"
-                subtitle="Registered users, saved addresses, and order history"
-              />
+              <CustomersPage />
             </ProtectedRoute>
           }
         />
@@ -63,10 +58,7 @@ export function App() {
           path="/banners"
           element={
             <ProtectedRoute>
-              <ModulePlaceholderPage
-                title="Banners"
-                subtitle="Storefront hero banners and dual-viewport media"
-              />
+              <BannersPage />
             </ProtectedRoute>
           }
         />

@@ -33,3 +33,10 @@ seed/
 admin/node_modules/
 admin/dist/
 admin/.env.local
+src/handlers/admin_engagement.rs
+*png
+*.jpeg
+*.jpg
+notes/database-schema.md
+note.txt
+AGENTS.md

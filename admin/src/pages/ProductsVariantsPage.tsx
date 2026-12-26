@@ -418,6 +418,8 @@ export function ProductsVariantsPage() {
           {activeTab === 'products' && (
             <div className="flex flex-wrap items-center gap-gutter-sm">
               <select
+                id="catalogCategoryFilter"
+                name="category_filter"
                 aria-label="Filter by category"
                 value={categoryFilter}
                 onChange={(e) => setProductFilters({ categoryFilter: e.target.value })}
@@ -432,6 +434,8 @@ export function ProductsVariantsPage() {
               </select>
 
               <select
+                id="catalogFabricFilter"
+                name="fabric_filter"
                 aria-label="Filter by fabric type"
                 value={fabricFilter}
                 onChange={(e) => setProductFilters({ fabricFilter: e.target.value })}
@@ -446,6 +450,8 @@ export function ProductsVariantsPage() {
               </select>
 
               <select
+                id="catalogStockFilter"
+                name="stock_filter"
                 aria-label="Filter by stock status"
                 value={stockFilter}
                 onChange={(e) => setProductFilters({ stockFilter: e.target.value })}
@@ -459,6 +465,8 @@ export function ProductsVariantsPage() {
               </select>
 
               <select
+                id="catalogSortFilter"
+                name="sort_filter"
                 aria-label="Sort products"
                 value={sortBy}
                 onChange={(e) => setProductFilters({ sortBy: e.target.value })}

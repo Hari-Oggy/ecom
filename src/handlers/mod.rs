@@ -1,7 +1,11 @@
 pub mod admin;
 pub mod admin_auth;
+pub mod admin_banners;
 pub mod admin_catalog;
+pub mod admin_customers;
 pub mod admin_dashboard;
+pub mod admin_engagement;
+pub mod admin_orders;
 pub mod graphql;
 pub mod middleware;
 pub mod seo;

@@ -176,8 +176,29 @@ async fn main() {
         .fallback(ServeFile::new("assets/admin/index.html"));
 
     // Static service for Lunara Fashion Custom Admin Console (React + Vite build at /console)
-    let console_spa = ServeDir::new("admin/dist")
-        .fallback(ServeFile::new("admin/dist/index.html"));
+    // Serve hashed assets WITHOUT HTML fallback so missing bundles return 404 instead of text/html.
+    let console_assets = ServeDir::new("admin/dist/assets");
+    let console_spa = Router::new()
+        .nest_service("/assets", console_assets)
+        .fallback_service(
+            ServeDir::new("admin/dist").fallback(ServeFile::new("admin/dist/index.html")),
+        )
+        .layer(axum::middleware::map_response(
+            |mut resp: axum::response::Response| async move {
+                let is_html = resp
+                    .headers()
+                    .get(axum::http::header::CONTENT_TYPE)
+                    .and_then(|v| v.to_str().ok())
+                    .is_some_and(|ct| ct.contains("text/html"));
+                if is_html {
+                    resp.headers_mut().insert(
+                        axum::http::header::CACHE_CONTROL,
+                        axum::http::HeaderValue::from_static("no-cache, must-revalidate"),
+                    );
+                }
+                resp
+            },
+        ));
 
     // Static service for user-uploaded media files (like Django MEDIA_URL /media/)
     let media_service = ServeDir::new("media");
@@ -213,7 +234,7 @@ async fn main() {
                 )),
         )
         // Serve Lunara Fashion Custom Admin Console at /console
-        .nest_service("/console", console_spa)
+        .nest("/console", console_spa)
         // Serve SeaORM Pro frontend at /admin
         .nest_service("/admin", admin_spa)
         // Serve uploaded media at /media

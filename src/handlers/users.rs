@@ -162,6 +162,8 @@ pub async fn signup(
         avatar_url: Set(None),
         gender: Set(None),
         role: Set("customer".to_string()),
+        is_active: Set(true),
+        deactivated_at: Set(None),
         created_at: Set(chrono::Utc::now().into()),
         updated_at: Set(chrono::Utc::now().into()),
     };
@@ -524,6 +526,8 @@ pub async fn google_callback(
                 avatar_url: Set(google_user.picture),
                 gender: Set(None),
                 role: Set("customer".to_string()),
+                is_active: Set(true),
+                deactivated_at: Set(None),
                 created_at: Set(chrono::Utc::now().into()),
                 updated_at: Set(chrono::Utc::now().into()),
             };

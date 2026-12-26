@@ -5,6 +5,8 @@ mod m20261121_082527_create_tables;
 mod m20261225_000001_create_ecommerce_schema;
 mod m20261226_000001_admin_auth_security;
 mod m20261226_000002_catalog_enhancements;
+mod m20261226_000003_orders_payments_enhancements;
+mod m20261226_000004_banners_customers_enhancements;
 
 pub struct Migrator;
 
@@ -17,6 +19,8 @@ impl MigratorTrait for Migrator {
             Box::new(m20261225_000001_create_ecommerce_schema::Migration),
             Box::new(m20261226_000001_admin_auth_security::Migration),
             Box::new(m20261226_000002_catalog_enhancements::Migration),
+            Box::new(m20261226_000003_orders_payments_enhancements::Migration),
+            Box::new(m20261226_000004_banners_customers_enhancements::Migration),
         ]
     }
 }

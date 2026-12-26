@@ -463,6 +463,8 @@ export function ProductFormModal({
                         className="flex-1 rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-mono text-mono-sm tabular-nums"
                       />
                       <select
+                        id="pmLenUnit"
+                        name="default_length_unit"
                         aria-label="Default length unit"
                         value={lenUnit}
                         onChange={(e) => setLenUnit(e.target.value)}
@@ -492,6 +494,8 @@ export function ProductFormModal({
                         className="flex-1 rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-mono text-mono-sm tabular-nums"
                       />
                       <select
+                        id="pmWidUnit"
+                        name="default_width_unit"
                         aria-label="Default width unit"
                         value={widUnit}
                         onChange={(e) => setWidUnit(e.target.value)}
@@ -526,9 +530,9 @@ export function ProductFormModal({
                   </div>
                 )}
                 <div className="flex-1 min-w-0">
-                  <div className="font-body text-label-md text-light-on-surface">
+                  <label htmlFor="pmPrimaryImage" className="font-body text-label-md text-light-on-surface block">
                     Primary Product Image {!editing && '*'}
-                  </div>
+                  </label>
                   <p className="font-mono text-mono-sm text-light-on-surface-variant">
                     JPG, PNG, WEBP, GIF, AVIF (max 10 MB)
                   </p>

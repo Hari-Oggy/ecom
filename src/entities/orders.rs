@@ -7,6 +7,8 @@ pub struct Model {
     pub id: Uuid,
     #[sea_orm(unique)]
     pub order_number: String,
+    #[sea_orm(unique)]
+    pub idempotency_key: Option<String>,
     pub user_id: Uuid,
     /// Order status enum value (e.g. 'PENDING', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED')
     pub order_status: String,
