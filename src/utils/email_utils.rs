@@ -187,3 +187,111 @@ pub async fn send_admin_otp_email(
 
     Ok(())
 }
+
+/// Sends a branded 6-digit password reset OTP email to a Lunara Fashion storefront customer.
+pub async fn send_customer_otp_email(
+    config: &SmtpConfig,
+    to_email: &str,
+    customer_name: &str,
+    otp_code: &str,
+    expiry_minutes: i64,
+) -> Result<(), String> {
+    let safe_name = escape_html(customer_name);
+    let from_mailbox: Mailbox = format!("{} <{}>", "Lunara Fashion", config.from_email)
+        .parse()
+        .or_else(|_| config.from_email.parse())
+        .map_err(|e| format!("invalid sender email address: {e}"))?;
+
+    let to_mailbox: Mailbox = to_email
+        .parse()
+        .map_err(|e| format!("invalid recipient email address: {e}"))?;
+
+    let text_body = format!(
+        "Hello {customer_name},\n\n\
+         Your one-time verification code to reset your Lunara Fashion account password is:\n\n\
+             {otp_code}\n\n\
+         This code expires in {expiry_minutes} minutes and allows up to 3 verification attempts.\n\
+         If you did not request a password reset, you can safely ignore this email.\n\n\
+         — Lunara Fashion Boutique"
+    );
+
+    let html_body = format!(
+        r#"<!DOCTYPE html>
+<html lang="en">
+<body style="margin:0;padding:24px;background-color:#FFF9FA;font-family:'Plus Jakarta Sans',Arial,sans-serif;color:#2A1F24;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#FFFFFF;border:1px solid #E6D2D7;border-radius:18px;overflow:hidden;">
+    <tr>
+      <td style="background:#4E132B;padding:24px 28px;color:#FFFFFF;">
+        <div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#FFEEDA;">Lunara Fashion &bull; Boutique Account</div>
+        <h1 style="margin:8px 0 0;font-family:Georgia,serif;font-size:22px;font-weight:600;">Password Reset Code</h1>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:28px;">
+        <p style="margin:0 0 12px;font-size:14px;line-height:1.5;">Hello <strong>{safe_name}</strong>,</p>
+        <p style="margin:0 0 20px;font-size:14px;line-height:1.5;color:#6B5A5E;">
+          Use the 6-digit verification code below to reset your Lunara Fashion storefront password.
+        </p>
+        <div style="background:#FDF1F4;border:1px dashed #C69F63;border-radius:14px;padding:18px;text-align:center;margin-bottom:20px;">
+          <span style="font-family:'Courier New',monospace;font-size:32px;font-weight:700;letter-spacing:8px;color:#4E132B;">{otp_code}</span>
+        </div>
+        <p style="margin:0 0 8px;font-size:12px;color:#6B5A5E;">
+          This code expires in <strong>{expiry_minutes} minutes</strong> and allows up to <strong>3 attempts</strong>.
+        </p>
+        <p style="margin:0;font-size:12px;color:#6B5A5E;">
+          If you did not request this reset, simply ignore this email — your account remains secure.
+        </p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"#
+    );
+
+    let email = Message::builder()
+        .from(from_mailbox)
+        .to(to_mailbox)
+        .subject("Lunara Fashion — Your Password Reset Code")
+        .multipart(
+            MultiPart::alternative()
+                .singlepart(
+                    SinglePart::builder()
+                        .header(ContentType::TEXT_PLAIN)
+                        .body(text_body),
+                )
+                .singlepart(
+                    SinglePart::builder()
+                        .header(ContentType::TEXT_HTML)
+                        .body(html_body),
+                ),
+        )
+        .map_err(|e| format!("failed to build customer otp email: {e}"))?;
+
+    let creds = Credentials::new(config.username.clone(), config.password.clone());
+
+    let mailer: AsyncSmtpTransport<Tokio1Executor> = if config.port == 465 {
+        AsyncSmtpTransport::<Tokio1Executor>::relay(&config.host)
+            .map_err(|e| format!("failed to configure implicit tls smtp relay: {e}"))?
+            .port(config.port)
+            .credentials(creds)
+            .build()
+    } else if config.use_tls {
+        AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(&config.host)
+            .map_err(|e| format!("failed to configure starttls smtp relay: {e}"))?
+            .port(config.port)
+            .credentials(creds)
+            .build()
+    } else {
+        AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(&config.host)
+            .port(config.port)
+            .credentials(creds)
+            .build()
+    };
+
+    mailer
+        .send(email)
+        .await
+        .map_err(|e| format!("smtp delivery failed: {e}"))?;
+
+    Ok(())
+}

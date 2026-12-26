@@ -548,6 +548,13 @@ pub async fn get_product_detail(
     }))
 }
 
+#[derive(Debug, Default, serde::Deserialize)]
+struct InitialColorSpec {
+    color_name: String,
+    color_hex: String,
+    stock_quantity: Option<i32>,
+}
+
 #[derive(Default)]
 struct ParsedProductUpsert {
     id: Option<Uuid>,
@@ -568,6 +575,7 @@ struct ParsedProductUpsert {
     video_upload_url: Option<String>,
     video_thumbnail_url: Option<String>,
     remove_media_ids: Vec<Uuid>,
+    initial_colors: Vec<InitialColorSpec>,
 }
 
 /// POST /api/admin/products
@@ -750,6 +758,17 @@ pub async fn upsert_product(
                         }
                     }
                 }
+                "initial_colors" => {
+                    if !val.is_empty() {
+                        let colors: Vec<InitialColorSpec> = serde_json::from_str(&val).map_err(|e| {
+                            bad_request(
+                                format!("Invalid initial_colors JSON array: {e}"),
+                                Some("initial_colors"),
+                            )
+                        })?;
+                        parsed.initial_colors = colors;
+                    }
+                }
                 _ => {}
             }
         }
@@ -771,6 +790,7 @@ pub async fn upsert_product(
             is_active: Option<bool>,
             pd_image: Option<String>,
             remove_media_ids: Option<Vec<Uuid>>,
+            initial_colors: Option<Vec<InitialColorSpec>>,
         }
         let Json(dto) = Json::<JsonUpsertProduct>::from_request(request, &state)
             .await
@@ -798,6 +818,9 @@ pub async fn upsert_product(
         parsed.pd_image_url = dto.pd_image.filter(|s| !s.trim().is_empty());
         if let Some(ids) = dto.remove_media_ids {
             parsed.remove_media_ids = ids;
+        }
+        if let Some(colors) = dto.initial_colors {
+            parsed.initial_colors = colors;
         }
     }
 
@@ -1040,6 +1063,95 @@ pub async fn upsert_product(
             .insert(&state.db)
             .await
             .map_err(|e| map_db_error(e, "product video save", false))?;
+    }
+
+    // Insert any newly added inline colour swatches as real `product_variants` rows
+    if !parsed.initial_colors.is_empty() {
+        let existing_vars = ProductVariants::find()
+            .filter(product_variants::Column::ProductId.eq(saved_model.id))
+            .all(&state.db)
+            .await
+            .unwrap_or_default();
+
+        let fab_prefix = saved_model
+            .fabric_type
+            .as_deref()
+            .map(|f| {
+                f.chars()
+                    .filter(|c| c.is_ascii_alphanumeric())
+                    .take(3)
+                    .collect::<String>()
+                    .to_ascii_uppercase()
+            })
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "FAB".to_string());
+
+        let dim_label = format_dimension_label(
+            saved_model.default_length_value.map(decimal_to_f64),
+            saved_model.default_length_unit.as_deref(),
+            saved_model.default_width_value.map(decimal_to_f64),
+            saved_model.default_width_unit.as_deref(),
+        );
+
+        let len_code = saved_model
+            .default_length_value
+            .map(|d| {
+                let s = format_num_compact(decimal_to_f64(d)).replace('.', "");
+                format!("{s}{}", saved_model.default_length_unit.as_deref().unwrap_or("m").to_ascii_uppercase())
+            })
+            .unwrap_or_else(|| "STD".to_string());
+
+        for spec in parsed.initial_colors {
+            let cname = spec.color_name.trim().to_string();
+            let chex = spec.color_hex.trim().to_ascii_uppercase();
+            if cname.is_empty() || chex.is_empty() {
+                continue;
+            }
+            let exists = existing_vars.iter().any(|v| {
+                v.color_hex
+                    .as_deref()
+                    .is_some_and(|h| h.eq_ignore_ascii_case(&chex))
+                    || v.color_name
+                        .as_deref()
+                        .is_some_and(|n| n.eq_ignore_ascii_case(&cname))
+            });
+            if exists {
+                continue;
+            }
+
+            let clr_code: String = cname
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric())
+                .take(3)
+                .collect::<String>()
+                .to_ascii_uppercase();
+            let suffix = &Uuid::new_v4().simple().to_string()[..4].to_ascii_uppercase();
+            let sku = format!(
+                "LF-{fab_prefix}-{}-{len_code}-{suffix}",
+                if clr_code.is_empty() { "CLR" } else { &clr_code }
+            );
+
+            let v_row = product_variants::ActiveModel {
+                id: Set(Uuid::new_v4()),
+                product_id: Set(saved_model.id),
+                color_name: Set(Some(cname)),
+                color_hex: Set(Some(chex)),
+                cut_length_label: Set(dim_label.clone()),
+                sku: Set(sku),
+                price_override: Set(None),
+                stock_quantity: Set(spec.stock_quantity.unwrap_or(10).max(0)),
+                length_value: Set(saved_model.default_length_value),
+                length_unit: Set(saved_model.default_length_unit.clone()),
+                width_value: Set(saved_model.default_width_value),
+                width_unit: Set(saved_model.default_width_unit.clone()),
+                created_at: Set(now),
+                updated_at: Set(now),
+            };
+            v_row
+                .insert(&state.db)
+                .await
+                .map_err(|e| map_db_error(e, "product colour variant creation", false))?;
+        }
     }
 
     let dto = load_single_product_dto(&state.db, saved_model).await?;

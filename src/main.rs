@@ -126,6 +126,11 @@ async fn main() {
         .map(|v| v.trim().to_string())
         .filter(|v| !v.is_empty())
         .unwrap_or_else(|| "/console".to_string());
+    let storefront_url = env::var("STOREFRONT_URL")
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| "http://localhost:3001".to_string());
     let smtp_config = utils::email_utils::SmtpConfig::from_env();
     if smtp_config.is_some() {
         info!("SMTP email delivery configured for admin OTP resets");
@@ -145,6 +150,7 @@ async fn main() {
         jwt_secret,
         otp_hmac_secret,
         admin_panel_url,
+        storefront_url,
         smtp_config,
         graphql_schema,
     };
@@ -214,6 +220,87 @@ async fn main() {
         .nest("/api/admin/auth", routes::admin_auth_routes(state.clone()))
         .nest("/api/admin", routes::admin_api_routes(state.clone()))
         .nest("/api/seo", routes::seo_routes(state.clone()))
+        .route(
+            "/api/storefront/config",
+            get(handlers::users::get_storefront_config),
+        )
+        .route(
+            "/api/storefront/home",
+            get(handlers::storefront::get_home_data),
+        )
+        .route(
+            "/api/storefront/products",
+            get(handlers::storefront::list_public_products),
+        )
+        .route(
+            "/api/storefront/products/{slug}",
+            get(handlers::storefront::get_product_detail),
+        )
+        .route(
+            "/api/storefront/policies",
+            get(handlers::storefront::get_public_policies),
+        )
+        .route(
+            "/api/storefront/enquiries",
+            post(handlers::storefront::create_public_enquiry),
+        )
+        .nest(
+            "/api/storefront",
+            Router::new()
+                .route("/cart", get(handlers::storefront_account::get_cart))
+                .route(
+                    "/cart/items",
+                    post(handlers::storefront_account::add_cart_item),
+                )
+                .route(
+                    "/cart/items/{id}",
+                    axum::routing::patch(handlers::storefront_account::update_cart_item)
+                        .delete(handlers::storefront_account::remove_cart_item),
+                )
+                .route("/wishlist", get(handlers::storefront_account::get_wishlist))
+                .route(
+                    "/wishlist/items",
+                    post(handlers::storefront_account::add_wishlist_item),
+                )
+                .route(
+                    "/wishlist/items/{product_id}",
+                    axum::routing::delete(handlers::storefront_account::remove_wishlist_item),
+                )
+                .route(
+                    "/addresses",
+                    get(handlers::storefront_account::list_addresses)
+                        .post(handlers::storefront_account::upsert_address),
+                )
+                .route(
+                    "/addresses/{id}",
+                    axum::routing::delete(handlers::storefront_account::delete_address),
+                )
+                .route(
+                    "/checkout",
+                    post(handlers::storefront_account::checkout)
+                        .layer(axum::extract::DefaultBodyLimit::max(10 * 1024 * 1024)),
+                )
+                .route(
+                    "/orders",
+                    get(handlers::storefront_account::list_my_orders),
+                )
+                .route(
+                    "/orders/{order_number}",
+                    get(handlers::storefront_account::get_my_order),
+                )
+                .route(
+                    "/reviews",
+                    post(handlers::storefront_account::submit_review),
+                )
+                .route(
+                    "/my-enquiries",
+                    get(handlers::storefront_account::list_my_enquiries),
+                )
+                .route_layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    handlers::middleware::auth_guard,
+                )),
+        )
         // SeaORM Pro Admin API endpoints (protected by super_admin_guard)
         .route("/api/admin/config", get(handlers::admin::admin_config))
         .route(

@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::{
     dtos::serial::AuthResponse,
-    entities::prelude::SuperAdmins,
+    entities::prelude::{SuperAdmins, Users},
     handlers::users::AppState,
     utils::jwt_utils::verify_admin_jwt,
 };
@@ -20,6 +20,8 @@ pub const SESSION_USER_ID_KEY: &str = "user_id";
 pub const SESSION_SUPER_ADMIN_ID_KEY: &str = "super_admin_id";
 pub const SESSION_SUPER_ADMIN_VERSION_KEY: &str = "super_admin_session_version";
 pub const SESSION_OAUTH_CSRF_KEY: &str = "oauth_csrf_state";
+pub const SESSION_OAUTH_PKCE_KEY: &str = "oauth_pkce_verifier";
+pub const SESSION_OAUTH_NEXT_KEY: &str = "oauth_next_path";
 pub const SESSION_ADMIN_OAUTH_CSRF_KEY: &str = "admin_oauth_csrf_state";
 pub const SESSION_ADMIN_OAUTH_PKCE_KEY: &str = "admin_oauth_pkce_verifier";
 
@@ -30,26 +32,67 @@ pub struct SessionUser {
 }
 
 /// Storefront Auth Guard: Stateful HttpOnly session + cookie only (no JWT).
+/// Also verifies the customer account still exists and has not been deactivated.
 pub async fn auth_guard(
+    State(state): State<AppState>,
     session: Session,
     mut request: Request,
     next: Next,
 ) -> Result<Response, (StatusCode, Json<AuthResponse>)> {
     let session_user_id: Option<Uuid> = session.get(SESSION_USER_ID_KEY).await.unwrap_or(None);
 
-    match session_user_id {
-        Some(user_id) => {
-            request.extensions_mut().insert(SessionUser { id: user_id });
-            Ok(next.run(request).await)
-        }
-        None => Err((
+    let Some(user_id) = session_user_id else {
+        return Err((
             StatusCode::UNAUTHORIZED,
             Json(AuthResponse {
                 success: false,
                 message: "Authentication required. Please sign in.".into(),
                 user: None,
             }),
-        )),
+        ));
+    };
+
+    let user_opt = Users::find_by_id(user_id)
+        .one(&state.db)
+        .await
+        .map_err(|_| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(AuthResponse {
+                    success: false,
+                    message: "Database error verifying session.".into(),
+                    user: None,
+                }),
+            )
+        })?;
+
+    match user_opt {
+        Some(u) if u.is_active => {
+            request.extensions_mut().insert(SessionUser { id: u.id });
+            Ok(next.run(request).await)
+        }
+        Some(_) => {
+            let _ = session.flush().await;
+            Err((
+                StatusCode::FORBIDDEN,
+                Json(AuthResponse {
+                    success: false,
+                    message: "This account has been deactivated. Please contact support.".into(),
+                    user: None,
+                }),
+            ))
+        }
+        None => {
+            let _ = session.flush().await;
+            Err((
+                StatusCode::UNAUTHORIZED,
+                Json(AuthResponse {
+                    success: false,
+                    message: "Session expired. Please sign in again.".into(),
+                    user: None,
+                }),
+            ))
+        }
     }
 }
 

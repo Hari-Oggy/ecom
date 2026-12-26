@@ -4,10 +4,12 @@ use validator::Validate;
 
 #[derive(Debug, Deserialize)]
 pub struct SignUpDto {
+    #[serde(alias = "full_name", alias = "name")]
     pub username: String,
     pub email: String,
     pub password: String,
     pub phone: Option<String>,
+    pub gender: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -86,7 +88,53 @@ pub struct UserResponseDto {
     pub email: String,
     pub phone: Option<String>,
     pub avatar_url: Option<String>,
+    pub gender: Option<String>,
     pub auth_provider: String, // "email" or "google"
+    pub created_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UserForgotPasswordDto {
+    pub email: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct UserForgotPasswordResponse {
+    pub success: bool,
+    pub message: String,
+    pub cooldown_seconds: u64,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UserVerifyOtpDto {
+    pub email: String,
+    pub otp: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct UserVerifyOtpResponse {
+    pub success: bool,
+    pub message: String,
+    pub reset_token: Option<String>,
+    pub remaining_attempts: Option<i32>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UserResetPasswordDto {
+    pub reset_token: String,
+    pub new_password: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StorefrontConfigDto {
+    pub site_name: String,
+    pub store_tagline: Option<String>,
+    pub logo_url: Option<String>,
+    pub favicon_url: Option<String>,
+    pub support_email: Option<String>,
+    pub support_phone: Option<String>,
+    pub under_maintenance: bool,
+    pub maintenance_message: Option<String>,
 }
 
 #[derive(Debug, Serialize)]

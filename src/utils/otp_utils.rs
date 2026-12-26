@@ -7,6 +7,7 @@ use uuid::Uuid;
 type HmacSha256 = Hmac<Sha256>;
 
 pub const ADMIN_RESET_PURPOSE: &str = "ADMIN_PASSWORD_RESET";
+pub const USER_RESET_PURPOSE: &str = "USER_PASSWORD_RESET";
 
 /// Generates a uniform 6-digit numeric OTP using OS CSPRNG with rejection sampling
 /// to eliminate modulo bias.

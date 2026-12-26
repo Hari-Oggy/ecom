@@ -6,6 +6,7 @@ pub struct Model {
     #[sea_orm(primary_key)]
     pub id: i32,
     pub site_name: String,
+    pub store_tagline: Option<String>,
     pub logo_url: Option<String>,
     pub favicon_url: Option<String>,
     pub support_email: Option<String>,
@@ -21,6 +22,11 @@ pub struct Model {
     pub maintenance_message: Option<String>,
     #[sea_orm(column_type = "JsonBinary", nullable)]
     pub social_links: Option<Json>,
+    pub admin_login_headline: Option<String>,
+    #[sea_orm(column_type = "Text", nullable)]
+    pub admin_login_subtext: Option<String>,
+    #[sea_orm(column_type = "JsonBinary", nullable)]
+    pub admin_login_media: Option<Json>,
     pub updated_by: Option<i32>,
     pub created_at: DateTimeWithTimeZone,
     pub updated_at: DateTimeWithTimeZone,

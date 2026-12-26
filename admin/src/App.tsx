@@ -3,11 +3,12 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { BannersPage } from './pages/BannersPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { LoginPage } from './pages/LoginPage';
-import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 import { OrdersPaymentsPage } from './pages/OrdersPaymentsPage';
 import { OverviewDashboardPage } from './pages/OverviewDashboardPage';
 import { ProductsVariantsPage } from './pages/ProductsVariantsPage';
 import { ReviewsEnquiriesPage } from './pages/ReviewsEnquiriesPage';
+import { SeoCmsPage } from './pages/SeoCmsPage';
+import { SiteSettingsPage } from './pages/SiteSettingsPage';
 
 export function App() {
   return (
@@ -66,10 +67,7 @@ export function App() {
           path="/seo"
           element={
             <ProtectedRoute>
-              <ModulePlaceholderPage
-                title="SEO & CMS"
-                subtitle="Meta tags, OpenGraph images, and JSON-LD routes"
-              />
+              <SeoCmsPage />
             </ProtectedRoute>
           }
         />
@@ -77,10 +75,7 @@ export function App() {
           path="/settings"
           element={
             <ProtectedRoute>
-              <ModulePlaceholderPage
-                title="Site Settings"
-                subtitle="Maintenance mode, legal policies, social links, and login media"
-              />
+              <SiteSettingsPage />
             </ProtectedRoute>
           }
         />

@@ -4,4 +4,7 @@ pub mod admin_customers;
 pub mod admin_dashboard;
 pub mod admin_engagement;
 pub mod admin_orders;
+pub mod admin_seo;
+pub mod admin_settings;
 pub mod serial;
+pub mod storefront;

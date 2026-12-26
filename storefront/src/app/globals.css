@@ -1,0 +1,175 @@
+@import "tailwindcss";
+
+@theme inline {
+  /* Lunara Fashion Storefront — DESIGN.md Tokens */
+  --color-champagne-gold: #c69f63;
+  --color-dusty-rose: #a85d6e;
+  --color-antique-mauve: #c47e8b;
+  --color-burgundy-hover: #641e39;
+
+  --color-success: #1f6b48;
+  --color-on-success: #ffffff;
+  --color-success-container: #e6f3ec;
+  --color-on-success-container: #144a31;
+
+  --color-warning: #a84b1d;
+  --color-on-warning: #ffffff;
+  --color-warning-container: #fbece5;
+  --color-on-warning-container: #7a3412;
+
+  --color-error: #ba1a1a;
+  --color-on-error: #ffffff;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+
+  --color-primary: #4e132b;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #f8ebef;
+  --color-on-primary-container: #4e132b;
+
+  --color-secondary: #8f4859;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #fdf1f4;
+  --color-on-secondary-container: #4e132b;
+
+  --color-tertiary: #785924;
+  --color-on-tertiary: #ffffff;
+  --color-tertiary-container: #ffeeda;
+  --color-on-tertiary-container: #432c00;
+
+  --color-background: #fff9fa;
+  --color-foreground: #2a1f24;
+  --color-surface: #fff9fa;
+  --color-surface-dim: #f2e6ea;
+  --color-surface-bright: #ffffff;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #fdf1f4;
+  --color-surface-container: #f8ebef;
+  --color-surface-container-high: #f2e2e7;
+  --color-surface-container-highest: #ead7dd;
+  --color-on-surface: #2a1f24;
+  --color-surface-variant: #f4dde1;
+  --color-on-surface-variant: #6b5a5e;
+
+  --color-outline: #857277;
+  --color-outline-variant: #e6d2d7;
+  --color-inverse-surface: #2a1f24;
+  --color-inverse-on-surface: #fff9fa;
+  --color-inverse-primary: #ffb1c8;
+  --color-scrim: #2a1f24;
+
+  --font-display: var(--font-playfair), "Playfair Display", Georgia, serif;
+  --font-headline: var(--font-playfair), "Playfair Display", Georgia, serif;
+  --font-sans: var(--font-jakarta), "Plus Jakarta Sans", Arial, sans-serif;
+  --font-mono: var(--font-redhat-mono), "Red Hat Mono", monospace;
+
+  --shadow-bloom: 0 10px 30px -12px rgba(78, 19, 43, 0.1);
+}
+
+html,
+body {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+}
+
+/* Warm, high-contrast keyboard focus ring across all controls */
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Prevent iOS auto-zoom & ensure comfortable mobile tap target sizing */
+input,
+select,
+textarea {
+  font-size: max(1rem, 1em);
+}
+
+/* Gentle silk lookbook crossfade & Lunara logo entrance choreography */
+@keyframes lunaraFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes lunaraRingDraw {
+  from {
+    stroke-dashoffset: 380;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes lunaraLogoBloom {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes lunaraCurtainLift {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-28px);
+  }
+}
+
+.lunara-enter {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: lunaraFadeUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+.lunara-ring-draw {
+  stroke-dasharray: 380;
+  stroke-dashoffset: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  @media (prefers-reduced-motion: no-preference) {
+    stroke-dashoffset: 380;
+    animation: lunaraRingDraw 1050ms cubic-bezier(0.37, 0, 0.63, 1) 250ms forwards;
+  }
+}
+
+.lunara-logo-bloom {
+  @media (prefers-reduced-motion: no-preference) {
+    opacity: 0;
+    animation: lunaraLogoBloom 950ms cubic-bezier(0.22, 1, 0.36, 1) 220ms forwards;
+  }
+}
+
+.lunara-tagline-reveal {
+  @media (prefers-reduced-motion: no-preference) {
+    opacity: 0;
+    animation: lunaraFadeUp 650ms cubic-bezier(0.22, 1, 0.36, 1) 1150ms forwards;
+  }
+}
+
+.lunara-curtain-lift {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: lunaraCurtainLift 480ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+}
+
+.carousel-track-no-scrollbar {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.carousel-track-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

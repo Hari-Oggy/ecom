@@ -56,6 +56,10 @@ export function ProductFormModal({
   const [videoThumbFile, setVideoThumbFile] = useState<File | null>(null);
   const [videoThumbPreview, setVideoThumbPreview] = useState<string | null>(null);
   const [removedMediaIds, setRemovedMediaIds] = useState<string[]>([]);
+  const [newColors, setNewColors] = useState<{ color_name: string; color_hex: string; stock_quantity: number }[]>([]);
+  const [colorNameDraft, setColorNameDraft] = useState('');
+  const [colorHexDraft, setColorHexDraft] = useState('#4E132B');
+  const [colorStockDraft, setColorStockDraft] = useState('10');
 
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -71,6 +75,10 @@ export function ProductFormModal({
     setVideoThumbFile(null);
     setVideoThumbPreview(null);
     setRemovedMediaIds([]);
+    setNewColors([]);
+    setColorNameDraft('');
+    setColorHexDraft('#4E132B');
+    setColorStockDraft('10');
 
     if (editing) {
       setName(editing.pd_name);
@@ -160,6 +168,7 @@ export function ProductFormModal({
     if (videoFile) fd.append('video_file', videoFile);
     if (videoThumbFile) fd.append('video_thumbnail', videoThumbFile);
     if (removedMediaIds.length > 0) fd.append('remove_media_ids', removedMediaIds.join(','));
+    if (newColors.length > 0) fd.append('initial_colors', JSON.stringify(newColors));
 
     const res = await adminCatalogApi.upsertProduct(fd);
     setSaving(false);
@@ -222,7 +231,7 @@ export function ProductFormModal({
           {(
             [
               { key: 'basics', label: '1. Basics & Fabric' },
-              { key: 'pricing', label: '2. Pricing & Cloth Dimensions' },
+              { key: 'pricing', label: '2. Pricing, Colours & Size' },
               { key: 'media', label: '3. Images & Video Upload' },
             ] as const
           ).map((t) => {
@@ -508,6 +517,186 @@ export function ProductFormModal({
                     </div>
                   </div>
                 </div>
+              </div>
+
+              {/* Inline Cloth Colours / Swatches (creates real product_variants rows on save) */}
+              <div className="rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-md flex flex-col gap-gutter-sm">
+                <div className="flex flex-wrap items-center justify-between gap-gutter-xs">
+                  <div>
+                    <span className="font-body text-label-md text-light-on-surface block">
+                      Cloth Colours &amp; Swatches
+                    </span>
+                    <span className="font-body text-body-sm text-light-on-surface-variant">
+                      Pick colours below to automatically create colour variants with this product&rsquo;s L &times; W size.
+                    </span>
+                  </div>
+                </div>
+
+                {/* Preset Indian Boutique Swatches */}
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { name: 'Wine Burgundy', hex: '#4E132B' },
+                    { name: 'Kanchipuram Gold', hex: '#C69F63' },
+                    { name: 'Dusty Rose', hex: '#A85D6E' },
+                    { name: 'Antique Mauve', hex: '#C47E8B' },
+                    { name: 'Emerald Green', hex: '#1F6B48' },
+                    { name: 'Peacock Teal', hex: '#135E66' },
+                    { name: 'Royal Maroon', hex: '#641E39' },
+                    { name: 'Porcelain Ivory', hex: '#F5ECE2' },
+                    { name: 'Charcoal Plum', hex: '#2A1F24' },
+                  ].map((preset) => {
+                    const alreadyAdded =
+                      newColors.some((c) => c.color_hex.toLowerCase() === preset.hex.toLowerCase()) ||
+                      Boolean(
+                        editing?.variants.some(
+                          (v) => v.color_hex?.toLowerCase() === preset.hex.toLowerCase(),
+                        ),
+                      );
+                    return (
+                      <button
+                        key={preset.hex}
+                        type="button"
+                        disabled={alreadyAdded}
+                        onClick={() =>
+                          setNewColors((prev) => [
+                            ...prev,
+                            {
+                              color_name: preset.name,
+                              color_hex: preset.hex,
+                              stock_quantity: Math.max(0, Number(colorStockDraft) || 10),
+                            },
+                          ])
+                        }
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-body text-[12px] transition-colors ${
+                          alreadyAdded
+                            ? 'border-light-primary/40 bg-light-primary-container/50 text-light-on-surface-variant opacity-70 cursor-default'
+                            : 'border-light-outline-variant bg-light-surface-container-lowest hover:border-light-primary text-light-on-surface'
+                        }`}
+                      >
+                        <span
+                          style={{ backgroundColor: preset.hex }}
+                          className="w-3.5 h-3.5 rounded-full border border-light-outline-variant shrink-0"
+                        />
+                        <span>{preset.name}</span>
+                        {alreadyAdded ? <span>&#10003;</span> : <span>+</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Custom Color Entry */}
+                <div className="flex flex-wrap items-end gap-gutter-xs pt-1">
+                  <label className="flex flex-col gap-1 flex-1 min-w-[140px]">
+                    <span className="font-body text-[11px] text-light-on-surface-variant">Custom Colour Name</span>
+                    <input
+                      id="pmColorName"
+                      name="color_name_draft"
+                      type="text"
+                      value={colorNameDraft}
+                      onChange={(e) => setColorNameDraft(e.target.value)}
+                      placeholder="e.g. Temple Magenta"
+                      className="rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-1 font-body text-body-sm"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-body text-[11px] text-light-on-surface-variant">Swatch</span>
+                    <div className="flex items-center gap-1">
+                      <input
+                        id="pmColorPicker"
+                        aria-label="Pick custom colour swatch"
+                        type="color"
+                        value={/^#[0-9A-Fa-f]{6}$/.test(colorHexDraft) ? colorHexDraft : '#4E132B'}
+                        onChange={(e) => setColorHexDraft(e.target.value.toUpperCase())}
+                        className="w-8 h-8 rounded border border-light-outline-variant p-0.5 cursor-pointer"
+                      />
+                      <input
+                        id="pmColorHex"
+                        name="color_hex_draft"
+                        type="text"
+                        value={colorHexDraft}
+                        onChange={(e) => setColorHexDraft(e.target.value.toUpperCase())}
+                        className="w-20 rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-1.5 py-1 font-mono text-[12px]"
+                      />
+                    </div>
+                  </label>
+                  <label className="flex flex-col gap-1 w-20">
+                    <span className="font-body text-[11px] text-light-on-surface-variant">Stock Qty</span>
+                    <input
+                      id="pmColorStock"
+                      name="color_stock_draft"
+                      type="number"
+                      min="0"
+                      value={colorStockDraft}
+                      onChange={(e) => setColorStockDraft(e.target.value)}
+                      className="rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-2 py-1 font-mono text-[12px] tabular-nums"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const cleanName = colorNameDraft.trim();
+                      const cleanHex = /^#[0-9A-Fa-f]{6}$/.test(colorHexDraft.trim())
+                        ? colorHexDraft.trim().toUpperCase()
+                        : '#4E132B';
+                      if (!cleanName) return;
+                      setNewColors((prev) => [
+                        ...prev,
+                        {
+                          color_name: cleanName,
+                          color_hex: cleanHex,
+                          stock_quantity: Math.max(0, Number(colorStockDraft) || 10),
+                        },
+                      ]);
+                      setColorNameDraft('');
+                    }}
+                    className="px-gutter-sm py-1.5 rounded-md border border-light-primary bg-light-surface-container-lowest text-light-primary hover:bg-light-primary-container font-body text-label-sm"
+                  >
+                    + Add Colour
+                  </button>
+                </div>
+
+                {/* Existing + Queued Swatch Chips */}
+                {((editing?.variants.length ?? 0) > 0 || newColors.length > 0) && (
+                  <div className="flex flex-wrap gap-1.5 pt-1 border-t border-light-outline-variant/60">
+                    {editing?.variants.map((v) => (
+                      <span
+                        key={v.id}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-light-surface-container-lowest border border-light-outline-variant px-2.5 py-0.5 font-body text-[12px] text-light-on-surface"
+                        title={`Saved SKU: ${v.sku} (Stock ${v.stock_quantity})`}
+                      >
+                        <span
+                          style={{ backgroundColor: v.color_hex ?? '#8F4955' }}
+                          className="w-3 h-3 rounded-full border border-light-outline-variant"
+                        />
+                        <span>{v.color_name ?? v.sku}</span>
+                        <span className="font-mono text-[10px] text-light-on-surface-variant">
+                          ({v.stock_quantity})
+                        </span>
+                      </span>
+                    ))}
+                    {newColors.map((c, idx) => (
+                      <span
+                        key={`${c.color_hex}-${idx}`}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-light-success-container border border-light-success/40 px-2.5 py-0.5 font-body text-[12px] text-light-on-success-container"
+                      >
+                        <span
+                          style={{ backgroundColor: c.color_hex }}
+                          className="w-3 h-3 rounded-full border border-light-outline-variant"
+                        />
+                        <span>{c.color_name}</span>
+                        <span className="font-mono text-[10px]">({c.stock_quantity})</span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${c.color_name}`}
+                          onClick={() => setNewColors((prev) => prev.filter((_, i) => i !== idx))}
+                          className="ml-0.5 text-light-error font-bold leading-none"
+                        >
+                          &times;
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}

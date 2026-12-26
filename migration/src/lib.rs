@@ -7,6 +7,8 @@ mod m20261226_000001_admin_auth_security;
 mod m20261226_000002_catalog_enhancements;
 mod m20261226_000003_orders_payments_enhancements;
 mod m20261226_000004_banners_customers_enhancements;
+mod m20261226_000005_site_settings_login_media;
+mod m20261226_000006_cart_order_variants;
 
 pub struct Migrator;
 
@@ -21,6 +23,8 @@ impl MigratorTrait for Migrator {
             Box::new(m20261226_000002_catalog_enhancements::Migration),
             Box::new(m20261226_000003_orders_payments_enhancements::Migration),
             Box::new(m20261226_000004_banners_customers_enhancements::Migration),
+            Box::new(m20261226_000005_site_settings_login_media::Migration),
+            Box::new(m20261226_000006_cart_order_variants::Migration),
         ]
     }
 }

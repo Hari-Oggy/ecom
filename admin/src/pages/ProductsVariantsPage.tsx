@@ -620,6 +620,37 @@ export function ProductsVariantsPage() {
                           <div className="font-body text-body-sm text-light-on-surface-variant">
                             {p.variant_count} SKU(s) &bull; {p.media_count + 1} media
                           </div>
+                          <button
+                            type="button"
+                            onClick={() => setDrawerProductId(p.id)}
+                            className="mt-1 inline-flex items-center gap-1"
+                            title="Manage colour & size variants"
+                          >
+                            {p.variants.some((v) => v.color_hex) ? (
+                              <>
+                                {p.variants
+                                  .filter((v) => v.color_hex)
+                                  .slice(0, 5)
+                                  .map((v) => (
+                                    <span
+                                      key={v.id}
+                                      style={{ backgroundColor: v.color_hex ?? '#8F4955' }}
+                                      title={v.color_name ?? v.sku}
+                                      className="w-3.5 h-3.5 rounded-full border border-light-outline-variant"
+                                    />
+                                  ))}
+                                {p.variants.filter((v) => v.color_hex).length > 5 && (
+                                  <span className="font-mono text-[10px] text-light-on-surface-variant">
+                                    +{p.variants.filter((v) => v.color_hex).length - 5}
+                                  </span>
+                                )}
+                              </>
+                            ) : (
+                              <span className="font-body text-[11px] text-light-warning hover:underline">
+                                + Add colours
+                              </span>
+                            )}
+                          </button>
                         </td>
                         <td className="px-gutter-xs py-gutter-sm">
                           <div className="font-mono text-mono-sm text-light-on-surface tabular-nums">

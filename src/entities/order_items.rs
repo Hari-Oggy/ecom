@@ -7,8 +7,12 @@ pub struct Model {
     pub id: Uuid,
     pub order_id: Uuid,
     pub product_id: Uuid,
+    pub variant_id: Option<Uuid>,
     pub product_name_snapshot: String,
     pub product_image_snapshot: Option<String>,
+    pub variant_label_snapshot: Option<String>,
+    pub color_hex_snapshot: Option<String>,
+    pub sku_snapshot: Option<String>,
     pub quantity: i32,
     #[sea_orm(column_type = "Decimal(Some((10, 2)))")]
     pub unit_price: Decimal,

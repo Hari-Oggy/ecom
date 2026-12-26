@@ -24,6 +24,11 @@ pub fn admin_auth_routes(state: AppState) -> Router<AppState> {
         .route(
             "/reset-password",
             post(handlers::admin_auth::admin_reset_password),
+        )
+        // Public dynamic media for the Admin Login screen (no auth required)
+        .route(
+            "/login-media",
+            get(handlers::admin_settings::get_public_login_media),
         );
 
     let protected = Router::new()
@@ -217,6 +222,41 @@ pub fn admin_api_routes(state: AppState) -> Router<AppState> {
         .route(
             "/banners/{id}/duplicate",
             post(handlers::admin_banners::duplicate_banner),
+        )
+        // SEO & Storefront CMS (unified multipart/JSON upsert + paginated GET + health scoring)
+        .route(
+            "/seo",
+            get(handlers::admin_seo::list_seo_routes)
+                .post(handlers::admin_seo::upsert_seo_route)
+                .layer(DefaultBodyLimit::max(15 * 1024 * 1024)),
+        )
+        .route(
+            "/seo/{id}",
+            delete(handlers::admin_seo::delete_seo_route),
+        )
+        // Site Settings (singleton brand, maintenance mode toggle, policies, social links, login media)
+        .route(
+            "/settings",
+            get(handlers::admin_settings::get_site_settings)
+                .post(handlers::admin_settings::upsert_site_settings)
+                .layer(DefaultBodyLimit::max(15 * 1024 * 1024)),
+        )
+        .route(
+            "/settings/maintenance",
+            post(handlers::admin_settings::toggle_maintenance_mode),
+        )
+        .route(
+            "/settings/login-media",
+            post(handlers::admin_settings::upsert_login_media)
+                .layer(DefaultBodyLimit::max(60 * 1024 * 1024)),
+        )
+        .route(
+            "/settings/login-media/reorder",
+            post(handlers::admin_settings::reorder_login_media),
+        )
+        .route(
+            "/settings/login-media/{media_id}",
+            delete(handlers::admin_settings::delete_login_media),
         )
         .route_layer(middleware::from_fn_with_state(
             state,

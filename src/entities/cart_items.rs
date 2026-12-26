@@ -7,6 +7,7 @@ pub struct Model {
     pub id: Uuid,
     pub cart_id: Uuid,
     pub product_id: Uuid,
+    pub variant_id: Option<Uuid>,
     pub quantity: i32,
     #[sea_orm(column_type = "Decimal(Some((10, 2)))")]
     pub unit_price_at_add: Decimal,
@@ -30,6 +31,13 @@ pub enum Relation {
         on_delete = "Cascade"
     )]
     Products,
+    #[sea_orm(
+        belongs_to = "super::product_variants::Entity",
+        from = "Column::VariantId",
+        to = "super::product_variants::Column::Id",
+        on_delete = "SetNull"
+    )]
+    ProductVariants,
 }
 
 impl Related<super::carts::Entity> for Entity {
